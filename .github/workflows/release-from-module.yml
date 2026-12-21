@@ -1,0 +1,146 @@
+name: Release From Module Version
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Tipo de salto si la versión ya existe (patch, minor, major)"
+        required: false
+        default: "patch"
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+  push:
+    branches: [ "main" ]
+    paths:
+      - "module_gsi/module.prop"
+      - "overlay_src/**"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout with tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read and calculate next module version
+        id: ver
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROP_FILE="module_gsi/module.prop"
+
+          RAW_VER=$(grep -E '^version=' "$PROP_FILE" | head -n1 | cut -d'=' -f2- | tr -d '[:space:]')
+          RAW_CODE=$(grep -E '^versionCode=' "$PROP_FILE" | head -n1 | cut -d'=' -f2- | tr -d '[:space:]')
+
+          CLEAN_VER="${RAW_VER#v}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$CLEAN_VER"
+          MAJOR=${MAJOR:-0}
+          MINOR=${MINOR:-0}
+          PATCH=${PATCH:-0}
+          CODE=${RAW_CODE:-0}
+
+          BUMP_TYPE="${{ inputs.bump || 'patch' }}"
+          TAG="v${MAJOR}.${MINOR}.${PATCH}"
+
+          while git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null || \
+                gh release view "${TAG}" >/dev/null 2>&1; do
+            case "$BUMP_TYPE" in
+              major)
+                MAJOR=$((MAJOR + 1))
+                MINOR=0
+                PATCH=0
+                ;;
+              minor)
+                MINOR=$((MINOR + 1))
+                PATCH=0
+                ;;
+              *)
+                PATCH=$((PATCH + 1))
+                ;;
+            esac
+            CODE=$((CODE + 1))
+            TAG="v${MAJOR}.${MINOR}.${PATCH}"
+          done
+
+          NEXT_VER="v${MAJOR}.${MINOR}.${PATCH}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${NEXT_VER}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${CODE}" >> "$GITHUB_OUTPUT"
+          echo "changed=$( [ "$RAW_VER" != "$NEXT_VER" ] || [ "$RAW_CODE" != "$CODE" ] && echo true || echo false )" >> "$GITHUB_OUTPUT"
+
+      - name: Sync module.prop if bumped
+        if: steps.ver.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i "s/^version=.*/version=${{ steps.ver.outputs.version }}/" module_gsi/module.prop
+          sed -i "s/^versionCode=.*/versionCode=${{ steps.ver.outputs.version_code }}/" module_gsi/module.prop
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add module_gsi/module.prop
+          git commit -m "chore(release): bump module.prop to ${{ steps.ver.outputs.version }} (${{ steps.ver.outputs.version_code }})"
+          git push origin HEAD:main
+
+      - name: Setup Java & Android SDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Build APK and flashable module ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS=$(ls -d "$SDK_ROOT/build-tools/"* | sort -V | tail -n 1)
+          PLATFORM_JAR=$(ls "$SDK_ROOT/platforms/android-"*/android.jar | sort -V | tail -n 1)
+
+          mkdir -p build/compiled build/out pkg_release/system/product/overlay
+
+          "$BUILD_TOOLS/aapt2" compile --dir overlay_src/res -o build/compiled/
+          "$BUILD_TOOLS/aapt2" link \
+            --proto-format \
+            -o build/out/unsigned.apk \
+            -I "$PLATFORM_JAR" \
+            --manifest overlay_src/AndroidManifest.xml \
+            build/compiled/*.flat
+
+          keytool -genkeypair -v -keystore debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+          "$BUILD_TOOLS/zipalign" -p -f 4 build/out/unsigned.apk build/out/aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks debug.keystore --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out pkg_release/system/product/overlay/VolumePanelWidthRRO.apk \
+            build/out/aligned.apk
+
+          cp module_gsi/module.prop module_gsi/customize.sh module_gsi/service.sh pkg_release/
+          (cd pkg_release && zip -qr "../build/out/Volume-Panel-Width-RRO-${{ steps.ver.outputs.tag }}.zip" .)
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.ver.outputs.tag }}"
+          CODE="${{ steps.ver.outputs.version_code }}"
+          ZIP_PATH="build/out/Volume-Panel-Width-RRO-${TAG}.zip"
+          APK_PATH="pkg_release/system/product/overlay/VolumePanelWidthRRO.apk"
+
+          gh release create "$TAG" "$ZIP_PATH" "$APK_PATH" \
+            --title "Volume Panel Width RRO ${TAG}" \
+            --notes "Release generado desde \`module_gsi/module.prop\` (\`versionCode=${CODE}\`)."
