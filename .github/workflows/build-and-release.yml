@@ -94,18 +94,17 @@ jobs:
           git commit -m "chore(release): bump module.prop to ${{ steps.ver.outputs.version }} (${{ steps.ver.outputs.version_code }})"
           git push origin HEAD:main
 
-      - name: Setup Java & Android SDK
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-
       - name: Compile, sign APK and package module ZIP
         shell: bash
         run: |
           set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           BUILD_TOOLS=$(ls -d "$SDK_ROOT/build-tools/"* | sort -V | tail -n 1)
           PLATFORM_JAR=$(ls "$SDK_ROOT/platforms/android-"*/android.jar | sort -V | tail -n 1)
 
@@ -113,9 +112,10 @@ jobs:
 
           "$BUILD_TOOLS/aapt2" compile --dir overlay_src/res -o build/compiled/
           "$BUILD_TOOLS/aapt2" link \
-            --proto-format \
             -o build/out/unsigned.apk \
             -I "$PLATFORM_JAR" \
+            --min-sdk-version 31 \
+            --target-sdk-version 35 \
             --manifest overlay_src/AndroidManifest.xml \
             build/compiled/*.flat
 
@@ -126,6 +126,7 @@ jobs:
 
           "$BUILD_TOOLS/zipalign" -p -f 4 build/out/unsigned.apk build/out/aligned.apk
           "$BUILD_TOOLS/apksigner" sign \
+            --min-sdk-version 31 \
             --ks debug.keystore --ks-key-alias androiddebugkey \
             --ks-pass pass:android --key-pass pass:android \
             --out pkg_release/system/product/overlay/VolumePanelWidthRRO.apk \
