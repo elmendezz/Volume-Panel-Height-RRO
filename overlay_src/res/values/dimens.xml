@@ -1,10 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Ancho estándar intacto; solo se recorta el largo/alto del panel (720x1600 @ 280dpi) -->
-    <dimen name="volume_dialog_panel_height">250dp</dimen>
-    <dimen name="volume_dialog_elevation">4dp</dimen>
-    <dimen name="volume_dialog_row_margin_bottom">4dp</dimen>
-    <dimen name="volume_dialog_stream_padding">8dp</dimen>
+    <!-- Ancho estándar intacto; solo llaves confirmadas en SystemUI_borag.apk para recortar lo largo -->
+    <dimen name="volume_dialog_panel_height">230dp</dimen>
+    <dimen name="volume_row_slider_height">104dp</dimen>
+    <dimen name="volume_dialog_row_margin_bottom">2dp</dimen>
+    <dimen name="volume_dialog_stream_padding">6dp</dimen>
     <dimen name="volume_dialog_tap_target_size">40dp</dimen>
-    <dimen name="volume_row_slider_height">112dp</dimen>
 </resources>
