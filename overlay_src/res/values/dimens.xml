@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Calibrado para 720x1600 @ 280dpi (Android 12+ AOSP / LineageOS / crDroid) -->
+    <dimen name="volume_dialog_panel_width">210dp</dimen>
+    <dimen name="volume_dialog_panel_width_half">105dp</dimen>
+    <dimen name="volume_dialog_panel_height">360dp</dimen>
+    <dimen name="volume_dialog_slider_width">56dp</dimen>
+    <dimen name="volume_dialog_track_width">48dp</dimen>
+    <dimen name="volume_dialog_elevation">6dp</dimen>
+    <dimen name="volume_dialog_row_margin_bottom">8dp</dimen>
+    <dimen name="volume_dialog_stream_padding">12dp</dimen>
+    <dimen name="volume_dialog_tap_target_size">44dp</dimen>
+    <dimen name="volume_row_slider_height">160dp</dimen>
+</resources>

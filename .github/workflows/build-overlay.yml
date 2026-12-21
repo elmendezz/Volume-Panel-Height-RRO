@@ -1,0 +1,49 @@
+name: Build Signed RRO Overlay
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+    paths:
+      - "overlay_src/**"
+      - ".github/workflows/build-overlay.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Compile and sign RRO APK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS=$(ls -d "$SDK_ROOT/build-tools/"* | sort -V | tail -n 1)
+          PLATFORM_JAR=$(ls "$SDK_ROOT/platforms/android-"*/android.jar | sort -V | tail -n 1)
+          mkdir -p build/compiled build/out
+          "$BUILD_TOOLS/aapt2" compile --dir overlay_src/res -o build/compiled/
+          "$BUILD_TOOLS/aapt2" link \
+            --proto-format \
+            -o build/out/unsigned.apk \
+            -I "$PLATFORM_JAR" \
+            --manifest overlay_src/AndroidManifest.xml \
+            build/compiled/*.flat
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v -keystore debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          "$BUILD_TOOLS/zipalign" -p -f 4 build/out/unsigned.apk build/out/aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks debug.keystore --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out build/out/VolumePanelWidthRRO.apk \
+            build/out/aligned.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VolumePanelWidthRRO-apk
+          path: build/out/VolumePanelWidthRRO.apk
