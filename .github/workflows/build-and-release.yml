@@ -3,6 +3,11 @@ name: Build and Release RRO
 on:
   workflow_dispatch:
     inputs:
+      release_notes:
+        description: "Notas de la versión (ej. 'v2.4.0 (240): recorte de altura' o 'v2.4.1')"
+        required: false
+        default: ""
+        type: string
       bump:
         description: "Tipo de salto si la versión ya existe (patch, minor, major)"
         required: false
@@ -31,22 +36,45 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Read and calculate next module version
+      - name: Detect version from release notes with module.prop fallback
         id: ver
         shell: bash
+        env:
+          INPUT_NOTES: "${{ inputs.release_notes }}"
+          COMMIT_MSG: "${{ github.event.head_commit.message }}"
         run: |
           set -euo pipefail
           PROP_FILE="module_gsi/module.prop"
 
-          RAW_VER=$(grep -E '^version=' "$PROP_FILE" | head -n1 | cut -d'=' -f2- | tr -d '[:space:]')
-          RAW_CODE=$(grep -E '^versionCode=' "$PROP_FILE" | head -n1 | cut -d'=' -f2- | tr -d '[:space:]')
+          PROP_VER=$(grep -E '^version=' "$PROP_FILE" | head -n1 | cut -d'=' -f2- | tr -d '[:space:]' || true)
+          PROP_CODE=$(grep -E '^versionCode=' "$PROP_FILE" | head -n1 | cut -d'=' -f2- | tr -d '[:space:]' || true)
+          PROP_CODE=${PROP_CODE:-200}
 
-          CLEAN_VER="${RAW_VER#v}"
+          NOTES_SOURCE="${INPUT_NOTES:-$COMMIT_MSG}"
+          DETECTED_VER=$(printf '%s\n' "$NOTES_SOURCE" | grep -oE 'v?[0-9]+\.[0-9]+\.[0-9]+' | head -n1 || true)
+          DETECTED_CODE=$(printf '%s\n' "$NOTES_SOURCE" | grep -oE '\(([0-9]+)\)|code[:= ]*([0-9]+)' | grep -oE '[0-9]+' | head -n1 || true)
+
+          if [ -n "$DETECTED_VER" ]; then
+            CLEAN_VER="${DETECTED_VER#v}"
+            SOURCE_USED="release_notes"
+          elif [ -n "$PROP_VER" ]; then
+            CLEAN_VER="${PROP_VER#v}"
+            SOURCE_USED="module.prop"
+          else
+            CLEAN_VER="2.4.0"
+            SOURCE_USED="default"
+          fi
+
           IFS='.' read -r MAJOR MINOR PATCH <<< "$CLEAN_VER"
-          MAJOR=${MAJOR:-0}
-          MINOR=${MINOR:-0}
+          MAJOR=${MAJOR:-2}
+          MINOR=${MINOR:-4}
           PATCH=${PATCH:-0}
-          CODE=${RAW_CODE:-0}
+
+          if [ -n "$DETECTED_CODE" ]; then
+            CODE="$DETECTED_CODE"
+          else
+            CODE="$PROP_CODE"
+          fi
 
           BUMP_TYPE="${{ inputs.bump || 'patch' }}"
           TAG="v${MAJOR}.${MINOR}.${PATCH}"
@@ -72,27 +100,11 @@ jobs:
           done
 
           NEXT_VER="v${MAJOR}.${MINOR}.${PATCH}"
+          echo "source=${SOURCE_USED}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${NEXT_VER}" >> "$GITHUB_OUTPUT"
           echo "version_code=${CODE}" >> "$GITHUB_OUTPUT"
-          if [ "$RAW_VER" != "$NEXT_VER" ] || [ "$RAW_CODE" != "$CODE" ]; then
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Sync module.prop if bumped
-        if: steps.ver.outputs.changed == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          sed -i "s/^version=.*/version=${{ steps.ver.outputs.version }}/" module_gsi/module.prop
-          sed -i "s/^versionCode=.*/versionCode=${{ steps.ver.outputs.version_code }}/" module_gsi/module.prop
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add module_gsi/module.prop
-          git commit -m "chore(release): bump module.prop to ${{ steps.ver.outputs.version }} (${{ steps.ver.outputs.version_code }})"
-          git push origin HEAD:main
+          echo "Detectado desde: ${SOURCE_USED} -> ${NEXT_VER} (code=${CODE})"
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -148,14 +160,18 @@ jobs:
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          NOTES_INPUT: "${{ inputs.release_notes }}"
         shell: bash
         run: |
           set -euo pipefail
           TAG="${{ steps.ver.outputs.tag }}"
           CODE="${{ steps.ver.outputs.version_code }}"
+          SRC="${{ steps.ver.outputs.source }}"
           ZIP_PATH="build/out/Volume-Panel-Height-RRO-${TAG}.zip"
           APK_PATH="pkg_release/system/product/overlay/VolumePanelHeightRRO.apk"
 
+          NOTES_BODY="${NOTES_INPUT:-Release generado automáticamente (${TAG}, versionCode=${CODE}, fuente=${SRC}).}"
+
           gh release create "$TAG" "$ZIP_PATH" "$APK_PATH" \
             --title "Volume Panel Height RRO ${TAG}" \
-            --notes "Release generado automáticamente desde \`module_gsi/module.prop\` (\`versionCode=${CODE}\`)."
+            --notes "$NOTES_BODY"
