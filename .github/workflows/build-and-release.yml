@@ -100,7 +100,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
 
       - name: Compile, sign APK and package module ZIP
         shell: bash
