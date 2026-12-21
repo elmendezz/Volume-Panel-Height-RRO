@@ -1,6 +1,8 @@
 #!/system/bin/sh
 PKG="com.elmendezz.overlay.volumeheight"
-MODDIR="${0%/*}"
+OLD_PKG="com.elmendezz.overlay.volumepanel"
+
+cmd overlay disable "$OLD_PKG" 2>/dev/null || true
 
 for _ in $(seq 1 30); do
   if cmd overlay list 2>/dev/null | grep -q "$PKG"; then

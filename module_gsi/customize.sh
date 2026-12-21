@@ -1,7 +1,12 @@
-#!/sbin/sh
+#!/system/bin/sh
 SKIPUNZIP=1
-ui_print "- Instalando Volume-Panel-Width-RRO (v2.0.0)..."
-unzip -o "$ZIPFILE" 'module.prop' 'service.sh' 'system/*' -d "$MODPATH" >&2
+
+ui_print "- Extrayendo Volume Panel Height RRO..."
+unzip -o "$ZIPFILE" -x 'META-INF/*' -d "$MODPATH" >&2
+
+# Limpia restos de overlays anteriores que forzaban ancho reducido
+rm -rf /data/adb/modules/volume-panel-width-rro 2>/dev/null || true
+cmd overlay disable com.elmendezz.overlay.volumepanel 2>/dev/null || true
+
 set_perm_recursive "$MODPATH" 0 0 0755 0644
-chmod 0755 "$MODPATH/service.sh"
-ui_print "- Listo. Reinicia el equipo para aplicar."
+set_perm "$MODPATH/service.sh" 0 0 0755
