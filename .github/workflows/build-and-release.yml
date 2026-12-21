@@ -131,19 +131,19 @@ jobs:
             --min-sdk-version 31 \
             --ks debug.keystore --ks-key-alias androiddebugkey \
             --ks-pass pass:android --key-pass pass:android \
-            --out pkg_release/system/product/overlay/VolumePanelWidthRRO.apk \
+            --out pkg_release/system/product/overlay/VolumePanelHeightRRO.apk \
             build/out/aligned.apk
 
           cp module_gsi/module.prop module_gsi/customize.sh module_gsi/service.sh pkg_release/
-          (cd pkg_release && zip -qr "../build/out/Volume-Panel-Width-RRO-${{ steps.ver.outputs.tag }}.zip" .)
+          (cd pkg_release && zip -qr "../build/out/Volume-Panel-Height-RRO-${{ steps.ver.outputs.tag }}.zip" .)
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Volume-Panel-Width-RRO-${{ steps.ver.outputs.tag }}
+          name: Volume-Panel-Height-RRO-${{ steps.ver.outputs.tag }}
           path: |
-            build/out/Volume-Panel-Width-RRO-${{ steps.ver.outputs.tag }}.zip
-            pkg_release/system/product/overlay/VolumePanelWidthRRO.apk
+            build/out/Volume-Panel-Height-RRO-${{ steps.ver.outputs.tag }}.zip
+            pkg_release/system/product/overlay/VolumePanelHeightRRO.apk
 
       - name: Create GitHub Release
         env:
@@ -153,9 +153,9 @@ jobs:
           set -euo pipefail
           TAG="${{ steps.ver.outputs.tag }}"
           CODE="${{ steps.ver.outputs.version_code }}"
-          ZIP_PATH="build/out/Volume-Panel-Width-RRO-${TAG}.zip"
-          APK_PATH="pkg_release/system/product/overlay/VolumePanelWidthRRO.apk"
+          ZIP_PATH="build/out/Volume-Panel-Height-RRO-${TAG}.zip"
+          APK_PATH="pkg_release/system/product/overlay/VolumePanelHeightRRO.apk"
 
           gh release create "$TAG" "$ZIP_PATH" "$APK_PATH" \
-            --title "Volume Panel Width RRO ${TAG}" \
+            --title "Volume Panel Height RRO ${TAG}" \
             --notes "Release generado automáticamente desde \`module_gsi/module.prop\` (\`versionCode=${CODE}\`)."

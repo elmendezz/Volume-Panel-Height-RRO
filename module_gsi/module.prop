@@ -1,6 +1,6 @@
-id=volume-panel-width-rro
-name=Volume Panel Width RRO (Universal Android 12+)
-version=v2.2.31
+id=volume-panel-height-rro
+name=Volume Panel Height RRO (Universal Android 12+)
+version=v2.3.1
 versionCode=231
 author=elmendezz
-description=Overlay RRO universal (SDK 31+) para corregir el ancho y escalado del panel de volumen en AOSP/LineageOS/crDroid.
+description=Overlay RRO universal (SDK 31+) para reducir el largo del panel de volumen manteniendo el ancho estándar.

@@ -1,5 +1,5 @@
 #!/system/bin/sh
-PKG="com.elmendezz.overlay.volumepanel"
+PKG="com.elmendezz.overlay.volumeheight"
 MODDIR="${0%/*}"
 
 for _ in $(seq 1 30); do

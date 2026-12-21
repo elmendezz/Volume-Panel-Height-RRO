@@ -1,19 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.elmendezz.overlay.volumepanel"
+    package="com.elmendezz.overlay.volumeheight"
     android:versionCode="231"
-    android:versionName="v2.2.31">
+    android:versionName="v2.3.1">
 
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
 
     <overlay
         android:targetPackage="com.android.systemui"
-        android:targetName="VolumePanelOverlay"
+        android:targetName="VolumeHeightOverlay"
         android:priority="999"
         android:isStatic="false" />
 
     <application
         android:hasCode="false"
         android:extractNativeLibs="false"
-        android:label="VolumePanelOverlay" />
+        android:label="Volume Panel Height RRO" />
 </manifest>
