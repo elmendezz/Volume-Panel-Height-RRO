@@ -1,4 +1,4 @@
-name: Release From Module Version
+name: Build and Release RRO
 
 on:
   workflow_dispatch:
@@ -15,17 +15,18 @@ on:
   push:
     branches: [ "main" ]
     paths:
-      - "module_gsi/module.prop"
+      - "module_gsi/**"
       - "overlay_src/**"
+      - ".github/workflows/build-and-release.yml"
 
 permissions:
   contents: write
 
 jobs:
-  release:
+  build-and-release:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout with tags
+      - name: Checkout with full tags
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -74,7 +75,11 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${NEXT_VER}" >> "$GITHUB_OUTPUT"
           echo "version_code=${CODE}" >> "$GITHUB_OUTPUT"
-          echo "changed=$( [ "$RAW_VER" != "$NEXT_VER" ] || [ "$RAW_CODE" != "$CODE" ] && echo true || echo false )" >> "$GITHUB_OUTPUT"
+          if [ "$RAW_VER" != "$NEXT_VER" ] || [ "$RAW_CODE" != "$CODE" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Sync module.prop if bumped
         if: steps.ver.outputs.changed == 'true'
@@ -97,7 +102,7 @@ jobs:
 
       - uses: android-actions/setup-android@v3
 
-      - name: Build APK and flashable module ZIP
+      - name: Compile, sign APK and package module ZIP
         shell: bash
         run: |
           set -euo pipefail
@@ -130,6 +135,14 @@ jobs:
           cp module_gsi/module.prop module_gsi/customize.sh module_gsi/service.sh pkg_release/
           (cd pkg_release && zip -qr "../build/out/Volume-Panel-Width-RRO-${{ steps.ver.outputs.tag }}.zip" .)
 
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Volume-Panel-Width-RRO-${{ steps.ver.outputs.tag }}
+          path: |
+            build/out/Volume-Panel-Width-RRO-${{ steps.ver.outputs.tag }}.zip
+            pkg_release/system/product/overlay/VolumePanelWidthRRO.apk
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -143,4 +156,4 @@ jobs:
 
           gh release create "$TAG" "$ZIP_PATH" "$APK_PATH" \
             --title "Volume Panel Width RRO ${TAG}" \
-            --notes "Release generado desde \`module_gsi/module.prop\` (\`versionCode=${CODE}\`)."
+            --notes "Release generado automáticamente desde \`module_gsi/module.prop\` (\`versionCode=${CODE}\`)."
