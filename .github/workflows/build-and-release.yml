@@ -116,6 +116,8 @@ jobs:
             -I "$PLATFORM_JAR" \
             --min-sdk-version 31 \
             --target-sdk-version 35 \
+            --version-code "${{ steps.ver.outputs.version_code }}" \
+            --version-name "${{ steps.ver.outputs.version }}" \
             --manifest overlay_src/AndroidManifest.xml \
             build/compiled/*.flat
 
